@@ -22,7 +22,7 @@ interface AttachmentLinkOptions {
 
 /**
  * Determines if a file is stored locally (not an external API URL).
- * Files with these sources are stored on the LibreChat server and should
+ * Files with these sources are stored on the Savia server and should
  * use the /api/files/download endpoint instead of direct URL access.
  */
 const isLocallyStoredSource = (source?: string): boolean => {

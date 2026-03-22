@@ -1,11 +1,16 @@
+const { clearAppConfigCache, getAppConfig } = require('~/server/services/Config/app');
+const { getLogStores } = require('~/cache');
+const fs = require('fs');
+const path = require('path');
+const yaml = require('js-yaml');
 const express = require('express');
+const { requireJwtAuth } = require('~/server/middleware');
+const { checkAdmin } = require('~/server/middleware/roles');
 const { logger } = require('@librechat/data-schemas');
 const { isEnabled, getBalanceConfig } = require('@librechat/api');
 const { Constants, CacheKeys, defaultSocialLogins } = require('librechat-data-provider');
 const { getLdapConfig } = require('~/server/services/Config/ldap');
-const { getAppConfig } = require('~/server/services/Config/app');
 const { getProjectByName } = require('~/models/Project');
-const { getLogStores } = require('~/cache');
 
 const router = express.Router();
 const emailLoginEnabled =
@@ -58,7 +63,7 @@ router.get('/', async function (req, res) {
 
     /** @type {TStartupConfig} */
     const payload = {
-      appTitle: process.env.APP_TITLE || 'LibreChat',
+      appTitle: process.env.APP_TITLE || 'Savia',
       socialLogins: appConfig?.registration?.socialLogins ?? defaultSocialLogins,
       discordLoginEnabled: !!process.env.DISCORD_CLIENT_ID && !!process.env.DISCORD_CLIENT_SECRET,
       facebookLoginEnabled:
@@ -150,6 +155,57 @@ router.get('/', async function (req, res) {
   } catch (err) {
     logger.error('Error in startup config', err);
     return res.status(500).send({ error: err.message });
+  }
+});
+
+
+router.get('/yaml', requireJwtAuth, checkAdmin, async function (req, res) {
+  try {
+    const projectRoot = path.resolve(__dirname, '..', '..', '..');
+    const configPath = process.env.CONFIG_PATH || path.resolve(projectRoot, 'librechat.yaml');
+    if (!fs.existsSync(configPath)) {
+      return res.status(200).send({ yaml: '' });
+    }
+    const yamlContent = fs.readFileSync(configPath, 'utf8');
+    return res.status(200).send({ yaml: yamlContent });
+  } catch (err) {
+    logger.error('Error reading yaml config', err);
+    return res.status(500).send({ error: 'Failed to read configuration.' });
+  }
+});
+
+router.post('/yaml', requireJwtAuth, checkAdmin, async function (req, res) {
+  try {
+    const yamlContent = req.body.yaml;
+    if (typeof yamlContent !== 'string') {
+      return res.status(400).send({ error: 'Invalid YAML content provided.' });
+    }
+
+    // Validate YAML syntax
+    try {
+      yaml.load(yamlContent);
+    } catch (parseError) {
+      return res.status(400).send({ error: 'Invalid YAML format: ' + parseError.message });
+    }
+
+    const projectRoot = path.resolve(__dirname, '..', '..', '..');
+    const configPath = process.env.CONFIG_PATH || path.resolve(projectRoot, 'librechat.yaml');
+
+    // Write file
+    fs.writeFileSync(configPath, yamlContent, 'utf8');
+
+    // Hot reload logic
+    await clearAppConfigCache();
+    await getAppConfig({ refresh: true });
+
+    // Clear startup config cache
+    const cache = getLogStores(CacheKeys.CONFIG_STORE);
+    await cache.delete(CacheKeys.STARTUP_CONFIG);
+
+    return res.status(200).send({ message: 'Configuration saved successfully.' });
+  } catch (err) {
+    logger.error('Error saving yaml config', err);
+    return res.status(500).send({ error: 'Failed to save configuration.' });
   }
 });
 
