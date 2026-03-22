@@ -21,7 +21,10 @@ import {
   Data,
   Balance,
   Account,
+  System,
 } from './SettingsTabs';
+import { useAuthContext } from '~/hooks/AuthContext';
+import { SystemRoles } from 'librechat-data-provider';
 import usePersonalizationAccess from '~/hooks/usePersonalizationAccess';
 import { useLocalize, TranslationKeys } from '~/hooks';
 import { useGetStartupConfig } from '~/data-provider';
@@ -31,6 +34,7 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
   const isSmallScreen = useMediaQuery('(max-width: 767px)');
   const { data: startupConfig } = useGetStartupConfig();
   const localize = useLocalize();
+  const { user } = useAuthContext();
   const [activeTab, setActiveTab] = useState(SettingsTabValues.GENERAL);
   const tabRefs = useRef({});
   const { hasAnyPersonalizationFeature, hasMemoryOptOut } = usePersonalizationAccess();
@@ -45,6 +49,7 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
       SettingsTabValues.DATA,
       ...(startupConfig?.balance?.enabled ? [SettingsTabValues.BALANCE] : []),
       SettingsTabValues.ACCOUNT,
+      ...(user?.role === SystemRoles.ADMIN ? [SettingsTabValues.SYSTEM] : []),
     ];
     const currentIndex = tabs.indexOf(activeTab);
 
@@ -121,6 +126,15 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
       icon: <UserIcon />,
       label: 'com_nav_setting_account',
     },
+    ...(user?.role === SystemRoles.ADMIN
+      ? [
+          {
+            value: SettingsTabValues.SYSTEM,
+            icon: <GearIcon />,
+            label: 'com_nav_setting_system',
+          },
+        ]
+      : ([] as { value: SettingsTabValues; icon: React.JSX.Element; label: TranslationKeys }[])),
   ];
 
   const handleTabChange = (value: string) => {
@@ -250,6 +264,9 @@ export default function Settings({ open, onOpenChange }: TDialogProps) {
                     )}
                     <Tabs.Content value={SettingsTabValues.ACCOUNT} tabIndex={-1}>
                       <Account />
+                    </Tabs.Content>
+                    <Tabs.Content value={SettingsTabValues.SYSTEM} tabIndex={-1}>
+                      <System />
                     </Tabs.Content>
                   </div>
                 </Tabs.Root>

@@ -1709,6 +1709,10 @@ export enum SettingsTabValues {
    * Tab for Personalization Settings
    */
   PERSONALIZATION = 'personalization',
+  /**
+   * Tab for System Configuration Settings
+   */
+  SYSTEM = 'system',
 }
 
 export enum STTProviders {
